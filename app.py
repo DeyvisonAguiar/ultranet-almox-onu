@@ -27,10 +27,10 @@ except Exception:
 
 st.set_page_config(page_title="UltraNet • Gestão de ONU", page_icon="🌐", layout="wide")
 
-# ===== DESIGN SYSTEM CORPORATIVO (SAAS TELECOM) =====
+# ===== DESIGN SYSTEM CORPORATIVO (SAAS TELECOM • MOBILE-FIRST) =====
 st.markdown("""
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&display=swap');
 
   html, body, [class*="css"] {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -40,26 +40,28 @@ st.markdown("""
       font-family: 'Plus Jakarta Sans', sans-serif !important;
   }
 
-  /* Remove ruídos da interface padrão */
-  #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {
+  /* Oculta barra superior, menu e rodapé do Streamlit */
+  #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], .viewerBadge_container__1QSob {
+      display: none !important;
       visibility: hidden !important;
-      height: 0 !important;
   }
   header[data-testid="stHeader"] {
       background-color: transparent !important;
       height: 0 !important;
   }
 
-  /* Fundo principal sofisticado */
+  /* Fundo principal */
   [data-testid="stAppViewContainer"], .main {
       background-color: #F1F5F9 !important;
       color: #0F172A !important;
   }
 
   .block-container {
-      padding-top: 1.4rem !important;
+      padding-top: 1rem !important;
       padding-bottom: 3rem !important;
-      max-width: 1140px !important;
+      padding-left: 1rem !important;
+      padding-right: 1rem !important;
+      max-width: 1120px !important;
   }
 
   /* Cartões de superfície elevada */
@@ -67,53 +69,43 @@ st.markdown("""
       background-color: #FFFFFF !important;
       border: 1px solid #E2E8F0 !important;
       border-radius: 14px !important;
-      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03) !important;
-      padding: 1.35rem !important;
+      box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.05) !important;
+      padding: 1.15rem !important;
   }
 
-  /* HERO HEADER CORPORATIVO */
+  /* HERO HEADER CORPORATIVO RESPONSIVO */
   .saas-hero {
-      background: radial-gradient(circle at 90% 10%, #1E3A8A 0%, #0F2A44 55%, #091929 100%);
-      padding: 22px 28px;
+      background: radial-gradient(circle at 90% 10%, #1E3A8A 0%, #0F2A44 58%, #091929 100%);
+      padding: 20px 24px;
       border-radius: 16px;
       color: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 14px;
       box-shadow: 0 10px 25px -5px rgba(15, 42, 68, 0.22);
       border: 1px solid rgba(255, 255, 255, 0.08);
-      margin-bottom: 18px;
+      margin-bottom: 14px;
       position: relative;
       overflow: hidden;
-  }
-  .saas-hero::after {
-      content: "";
-      position: absolute;
-      top: -40px;
-      right: -40px;
-      width: 180px;
-      height: 180px;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, transparent 70%);
-      pointer-events: none;
   }
 
   .brand-lockup {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
   }
   .brand-icon-wrap {
-      width: 48px;
-      height: 48px;
+      width: 46px;
+      height: 46px;
+      min-width: 46px;
       border-radius: 12px;
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(37, 99, 235, 0.25) 100%);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(37, 99, 235, 0.28) 100%);
       border: 1px solid rgba(56, 189, 248, 0.35);
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
   }
   .brand-text-group {
       display: flex;
@@ -122,46 +114,50 @@ st.markdown("""
   .brand-top-row {
       display: flex;
       align-items: center;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
   }
   .brand-name {
-      font-size: 23px;
+      font-size: 24px;
       font-weight: 800;
       letter-spacing: -0.6px;
-      color: #FFFFFF;
+      color: #FFFFFF !important;
       margin: 0;
       line-height: 1.1;
+      white-space: nowrap !important;
   }
   .brand-name span {
-      color: #38BDF8;
+      color: #38BDF8 !important;
   }
   .module-tag {
       background: rgba(56, 189, 248, 0.16);
       color: #7DD3FC;
       border: 1px solid rgba(56, 189, 248, 0.3);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
-      padding: 3px 9px;
+      letter-spacing: 0.7px;
+      padding: 3px 8px;
       border-radius: 6px;
+      white-space: nowrap;
   }
   .brand-sub {
       margin: 5px 0 0 0;
-      font-size: 13px;
-      color: #94A3B8;
+      font-size: 12.5px;
+      color: #CBD5E1;
       font-weight: 400;
+      line-height: 1.35;
   }
 
   .status-cluster {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
   }
   .status-pill {
       background: rgba(15, 23, 42, 0.55);
       border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 7px 14px;
+      padding: 6px 12px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
@@ -169,6 +165,7 @@ st.markdown("""
       display: flex;
       align-items: center;
       gap: 7px;
+      white-space: nowrap;
   }
   .live-dot {
       width: 8px;
@@ -180,55 +177,66 @@ st.markdown("""
 
   /* Títulos de Seção internos */
   .section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
       border-bottom: 1px solid #F1F5F9;
-      padding-bottom: 12px;
-      margin-bottom: 16px;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
   }
   .section-title {
       font-family: 'Plus Jakarta Sans', sans-serif;
       font-size: 17px;
       font-weight: 700;
-      color: #0F2A44;
+      color: #0F2A44 !important;
       margin: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
   }
   .section-desc {
       font-size: 12.5px;
-      color: #64748B;
-      margin: 2px 0 0 0;
+      color: #64748B !important;
+      margin: 3px 0 0 0;
   }
 
-  /* Estilização do Radio como Segmented Control (Pílulas) */
+  /* SELETOR DE PERFIL (SEGMENTED CONTROL COM ALTO CONTRASTE) */
   div[role="radiogroup"] {
-      background-color: #F1F5F9;
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid #E2E8F0;
-      display: inline-flex;
-      gap: 4px;
+      background-color: #E2E8F0 !important;
+      padding: 4px !important;
+      border-radius: 10px !important;
+      display: flex !important;
+      flex-direction: row !important;
+      width: 100% !important;
+      gap: 4px !important;
   }
   div[role="radiogroup"] label {
-      background-color: transparent;
-      padding: 6px 14px !important;
-      border-radius: 7px !important;
+      flex: 1 !important;
+      justify-content: center !important;
+      text-align: center !important;
+      background-color: transparent !important;
+      padding: 8px 10px !important;
+      border-radius: 8px !important;
       margin: 0 !important;
-      transition: all 0.15s ease;
+      cursor: pointer !important;
+      transition: all 0.15s ease !important;
+  }
+  div[role="radiogroup"] label p {
+      color: #475569 !important;
+      font-weight: 600 !important;
+      font-size: 13px !important;
+      margin: 0 !important;
+      white-space: nowrap !important;
   }
   div[role="radiogroup"] label[data-checked="true"],
   div[role="radiogroup"] label:has(input:checked) {
       background-color: #FFFFFF !important;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
-      font-weight: 600 !important;
-      color: #0F2A44 !important;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.1) !important;
   }
-  /* Esconde a bolinha vermelha padrão do radio */
+  div[role="radiogroup"] label[data-checked="true"] p,
+  div[role="radiogroup"] label:has(input:checked) p {
+      color: #0F2A44 !important;
+      font-weight: 700 !important;
+  }
+  /* Oculta completamente o círculo nativo do radio */
   div[role="radiogroup"] label > div:first-child {
       display: none !important;
+      width: 0 !important;
+      height: 0 !important;
   }
 
   /* KPI Cards Executivos */
@@ -236,7 +244,7 @@ st.markdown("""
       background: #FFFFFF;
       border: 1px solid #E2E8F0;
       border-radius: 12px;
-      padding: 16px 20px;
+      padding: 14px 18px;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
       position: relative;
       overflow: hidden;
@@ -256,25 +264,30 @@ st.markdown("""
       font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.7px;
+      letter-spacing: 0.6px;
       color: #64748B;
-      margin: 0 0 6px 0;
+      margin: 0 0 5px 0;
   }
   .kpi-num {
       font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 30px;
+      font-size: 28px;
       font-weight: 800;
       color: #0F172A;
       margin: 0;
       line-height: 1;
-      letter-spacing: -0.8px;
   }
 
-  /* Inputs e Selects com foco corporativo */
+  /* Inputs e Selects com alto contraste */
+  label[data-testid="stWidgetLabel"] p {
+      color: #1E293B !important;
+      font-weight: 600 !important;
+      font-size: 13px !important;
+  }
   .stTextInput input, .stSelectbox div[data-baseweb="select"] > div, .stDateInput input, .stTextArea textarea {
       border-radius: 9px !important;
       border-color: #CBD5E1 !important;
       background-color: #F8FAFC !important;
+      color: #0F172A !important;
       font-size: 14px !important;
   }
   .stTextInput input:focus, .stTextArea textarea:focus {
@@ -292,14 +305,8 @@ st.markdown("""
       font-family: 'Plus Jakarta Sans', sans-serif !important;
       font-weight: 700 !important;
       font-size: 14px !important;
-      letter-spacing: 0.3px !important;
       height: 48px !important;
       box-shadow: 0 4px 12px rgba(15, 42, 68, 0.18) !important;
-      transition: transform 0.15s ease, box-shadow 0.15s ease !important;
-  }
-  .stButton > button:hover, .stFormSubmitButton > button:hover {
-      transform: translateY(-1px) !important;
-      box-shadow: 0 6px 16px rgba(30, 58, 138, 0.28) !important;
   }
   .stDownloadButton > button {
       background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
@@ -322,24 +329,22 @@ st.markdown("""
       border-radius: 8px;
       font-size: 12px;
       font-weight: 700;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
   }
 
   /* Abas Estilo Navegação Moderna */
   .stTabs [data-baseweb="tab-list"] {
-      gap: 8px;
+      gap: 6px;
       border-bottom: 1px solid #E2E8F0;
-      padding-bottom: 0;
   }
   .stTabs [data-baseweb="tab"] {
       background-color: transparent;
       border: none;
       border-bottom: 2px solid transparent;
-      border-radius: 6px 6px 0 0;
-      padding: 10px 18px;
+      padding: 10px 14px;
       font-family: 'Plus Jakarta Sans', sans-serif;
       font-weight: 600;
-      font-size: 14px;
+      font-size: 13.5px;
       color: #64748B;
   }
   .stTabs [aria-selected="true"] {
@@ -348,10 +353,13 @@ st.markdown("""
       border-bottom: 3px solid #0284C7 !important;
   }
 
+  /* AJUSTES ESPECÍFICOS PARA CELULAR (iPhone / Android) */
   @media (max-width: 640px) {
-      .saas-hero { padding: 18px 18px; }
-      .brand-name { font-size: 20px; }
+      .saas-hero { padding: 16px 18px; border-radius: 14px; }
+      .brand-name { font-size: 22px; }
+      .brand-sub { font-size: 12px; }
       .status-cluster { display: none; }
+      div[role="radiogroup"] label p { font-size: 12px !important; }
   }
 </style>
 """, unsafe_allow_html=True)
@@ -422,7 +430,7 @@ st.markdown(f"""
 <div class="saas-hero">
     <div class="brand-lockup">
         <div class="brand-icon-wrap">
-            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M6 11C11.5 6.5 20.5 6.5 26 11" stroke="#38BDF8" stroke-width="2.6" stroke-linecap="round"/>
                 <path d="M9.5 15.5C13.2 12.5 18.8 12.5 22.5 15.5" stroke="#7DD3FC" stroke-width="2.6" stroke-linecap="round"/>
                 <path d="M10 19V22.5C10 25.5 12.6 27.5 16 27.5C19.4 27.5 22 25.5 22 22.5V19" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
@@ -431,7 +439,7 @@ st.markdown(f"""
         </div>
         <div class="brand-text-group">
             <div class="brand-top-row">
-                <h1 class="brand-name">Ultra<span>Net</span></h1>
+                <span class="brand-name">Ultra<span>Net</span></span>
                 <span class="module-tag">Almoxarifado &amp; Campo</span>
             </div>
             <p class="brand-sub">Plataforma de Rastreabilidade de ONUs, Ativações e Glosas</p>
@@ -451,18 +459,18 @@ if "meus_lancamentos" not in st.session_state:
     st.session_state.meus_lancamentos = 0
 
 with st.container(border=True):
-    col_modo, col_senha = st.columns([1.4, 2.2], vertical_alignment="center")
+    col_modo, col_senha = st.columns([1.5, 2.1], vertical_alignment="center")
     with col_modo:
         modo = st.radio("Perfil de Acesso", ["Operação / Técnico", "Gestão / Almoxarifado"], horizontal=True, label_visibility="collapsed")
         eh_admin = modo == "Gestão / Almoxarifado"
 
     with col_senha:
         if eh_admin and not st.session_state.admin_ok:
-            c_in, c_btn = st.columns([2.2, 1])
+            c_in, c_btn = st.columns([2.1, 1])
             with c_in:
-                senha = st.text_input("Senha", type="password", placeholder="Digite a senha administrativa...", label_visibility="collapsed")
+                senha = st.text_input("Senha", type="password", placeholder="Senha administrativa...", label_visibility="collapsed")
             with c_btn:
-                if st.button("Entrar no Painel", use_container_width=True):
+                if st.button("Entrar", use_container_width=True):
                     if senha == SENHA_ADMIN:
                         st.session_state.admin_ok = True
                         st.rerun()
@@ -480,7 +488,7 @@ with st.container(border=True):
             st.caption("Modo Operacional ativo • Lançamento rápido de equipamentos em campo.")
 
 if eh_admin and not st.session_state.admin_ok:
-    st.info("Autentique-se acima para acessar os indicadores gerenciais, estoque e cadastro de equipe.")
+    st.info("Insira a senha administrativa acima para acessar os indicadores gerenciais, estoque e cadastro de equipe.")
     st.stop()
 
 # ===== FORMULÁRIO DE LANÇAMENTO =====
@@ -499,10 +507,8 @@ def form_lancamento():
     with st.container(border=True):
         st.markdown("""
         <div class="section-head">
-            <div>
-                <h3 class="section-title">Registro de Equipamento (ONU)</h3>
-                <p class="section-desc">Preencha os dados técnicos do equipamento instalado, retirado ou glosado</p>
-            </div>
+            <h3 class="section-title">Registro de Equipamento (ONU)</h3>
+            <p class="section-desc">Preencha os dados do equipamento instalado, retirado ou glosado</p>
         </div>
         """, unsafe_allow_html=True)
         
