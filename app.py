@@ -3,19 +3,14 @@ import pandas as pd
 import requests
 from datetime import date
 
-# ===== CONFIGURAÇÕES =====
-URL_PADRAO = "https://script.google.com/macros/s/AKfycby5UJczDKfiHP5ogAt60Rm5G-z_pgJQ3Fnd4gqkMYqE1ydu4DtnSEBoCcS-GB84NzuN/exec"
-
+# ===== CONFIGURAÇÕES SEGURAS (LÊ DOS SECRETS DO STREAMLIT CLOUD) =====
 try:
     SENHA_ADMIN = st.secrets["SENHA_ADMIN"]
-except Exception:
-    SENHA_ADMIN = "almox123"
-
-try:
     URL_PLANILHA = st.secrets["URL_PLANILHA"]
 except Exception:
-    URL_PLANILHA = URL_PADRAO
-# =========================
+    st.error("⚠️ Configure SENHA_ADMIN e URL_PLANILHA nos Secrets do Streamlit Cloud.")
+    st.stop()
+# ====================================================================
 
 try:
     import cv2
@@ -25,7 +20,7 @@ try:
 except Exception:
     TEM_LEITOR = False
 
-st.set_page_config(page_title="UltraNet • Gestão de ONU", page_icon="🌐", layout="wide")
+st.set_page_config(page_title="UltraNet • Gestão de ONU & Estoque", page_icon="🌐", layout="wide")
 
 # ===== DESIGN SYSTEM CORPORATIVO (SAAS TELECOM • MOBILE-FIRST) =====
 st.markdown("""
@@ -61,7 +56,7 @@ st.markdown("""
       padding-bottom: 3rem !important;
       padding-left: 1rem !important;
       padding-right: 1rem !important;
-      max-width: 1120px !important;
+      max-width: 1160px !important;
   }
 
   /* Cartões de superfície elevada */
@@ -232,7 +227,6 @@ st.markdown("""
       color: #0F2A44 !important;
       font-weight: 700 !important;
   }
-  /* Oculta completamente o círculo nativo do radio */
   div[role="radiogroup"] label > div:first-child {
       display: none !important;
       width: 0 !important;
@@ -244,7 +238,7 @@ st.markdown("""
       background: #FFFFFF;
       border: 1px solid #E2E8F0;
       border-radius: 12px;
-      padding: 14px 18px;
+      padding: 14px 16px;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
       position: relative;
       overflow: hidden;
@@ -261,7 +255,7 @@ st.markdown("""
   .kpi-box.amber::before { background: #D97706; }
   .kpi-box.emerald::before { background: #059669; }
   .kpi-label {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.6px;
@@ -270,11 +264,16 @@ st.markdown("""
   }
   .kpi-num {
       font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 28px;
+      font-size: 26px;
       font-weight: 800;
       color: #0F172A;
       margin: 0;
       line-height: 1;
+  }
+  .kpi-sub {
+      font-size: 11px;
+      color: #64748B;
+      margin: 5px 0 0 0;
   }
 
   /* Inputs e Selects com alto contraste */
@@ -283,7 +282,7 @@ st.markdown("""
       font-weight: 600 !important;
       font-size: 13px !important;
   }
-  .stTextInput input, .stSelectbox div[data-baseweb="select"] > div, .stDateInput input, .stTextArea textarea {
+  .stTextInput input, .stSelectbox div[data-baseweb="select"] > div, .stMultiSelect div[data-baseweb="select"] > div, .stDateInput input, .stTextArea textarea {
       border-radius: 9px !important;
       border-color: #CBD5E1 !important;
       background-color: #F8FAFC !important;
@@ -336,6 +335,7 @@ st.markdown("""
   .stTabs [data-baseweb="tab-list"] {
       gap: 6px;
       border-bottom: 1px solid #E2E8F0;
+      flex-wrap: wrap;
   }
   .stTabs [data-baseweb="tab"] {
       background-color: transparent;
@@ -353,7 +353,6 @@ st.markdown("""
       border-bottom: 3px solid #0284C7 !important;
   }
 
-  /* AJUSTES ESPECÍFICOS PARA CELULAR (iPhone / Android) */
   @media (max-width: 640px) {
       .saas-hero { padding: 16px 18px; border-radius: 14px; }
       .brand-name { font-size: 22px; }
@@ -372,10 +371,10 @@ MODELOS = {
 
 TIPOS_SERVICO = [
     "Ativação / ME",
-    "Defeito / Não liga",
-    "Sem sinal / LOS vermelho",
     "Troca por upgrade",
     "Devolução / Retirada do cliente",
+    "Defeito / Não liga",
+    "Sem sinal / LOS vermelho",
     "Queimada / Raio",
     "Roubo / Furto",
     "Outro"
@@ -383,6 +382,7 @@ TIPOS_SERVICO = [
 
 COLUNAS_ONU = ["Tecnologia", "Modelo", "Wi-Fi", "Data", "Serial", "Contrato", "ID Técnico", "Técnico", "Motivo da Glosa"]
 COLUNAS_TEC = ["ID", "Nome Completo", "Status"]
+COLUNAS_EST = ["Serial", "Fabricante", "Modelo", "Wi-Fi", "Status", "ID Técnico", "Técnico", "Contrato", "Última Movimentação"]
 
 # --- FUNÇÕES DE COMUNICAÇÃO COM GOOGLE SHEETS ---
 @st.cache_data(ttl=15)
@@ -396,7 +396,6 @@ def ler_aba(nome_aba, colunas_padrao):
         for c in colunas_padrao:
             if c not in df_temp.columns:
                 df_temp[c] = ""
-        # Remove linhas em branco da planilha antes de processar
         df_temp = df_temp[df_temp[colunas_padrao[0]].str.strip() != ""]
         return df_temp[colunas_padrao]
     except Exception:
@@ -424,8 +423,34 @@ def gerar_proximo_id(df_t):
     proximo = max(numeros) + 1 if numeros else 1
     return f"TEC-{proximo:03d}"
 
+def sincronizar_baixa_estoque(serial, fabricante, modelo, wifi, data_str, contrato, id_tec, nome_tec, tipo_servico):
+    """Ativação/ME marca como Instalado; qualquer troca/retirada/defeito marca como Devolução Central."""
+    df_e = ler_aba("Estoque", COLUNAS_EST)
+    serial = serial.upper().strip()
+
+    if tipo_servico == "Ativação / ME":
+        novo_status = "Instalado"
+    else:
+        novo_status = "Devolução Central"
+
+    if not df_e.empty and serial in df_e["Serial"].values:
+        idx = df_e.index[df_e["Serial"] == serial][0]
+        df_e.at[idx, "Fabricante"] = fabricante
+        df_e.at[idx, "Modelo"] = modelo
+        df_e.at[idx, "Wi-Fi"] = wifi
+        df_e.at[idx, "Status"] = novo_status
+        df_e.at[idx, "ID Técnico"] = id_tec
+        df_e.at[idx, "Técnico"] = nome_tec
+        df_e.at[idx, "Contrato"] = contrato
+        df_e.at[idx, "Última Movimentação"] = data_str
+        sobrescrever_aba("Estoque", df_e)
+    else:
+        nova_linha_est = [serial, fabricante, modelo, wifi, novo_status, id_tec, nome_tec, contrato, data_str]
+        adicionar_linha("Estoque", nova_linha_est)
+
 df = ler_aba("ONUs", COLUNAS_ONU)
 df_tec = ler_aba("Tecnicos", COLUNAS_TEC)
+df_est = ler_aba("Estoque", COLUNAS_EST)
 
 # --- HERO HEADER COM LOGO VETORIAL EXCLUSIVA ULTRANET ---
 st.markdown(f"""
@@ -444,7 +469,7 @@ st.markdown(f"""
                 <span class="brand-name">Ultra<span>Net</span></span>
                 <span class="module-tag">Almoxarifado &amp; Campo</span>
             </div>
-            <p class="brand-sub">Plataforma de Rastreabilidade de ONUs, Ativações e Glosas</p>
+            <p class="brand-sub">Controle de Estoque por Serial, Ativações e Devoluções à Central</p>
         </div>
     </div>
     <div class="status-cluster">
@@ -506,15 +531,15 @@ with st.container(border=True):
             st.caption("Modo Operacional ativo • Lançamento rápido de equipamentos em campo.")
 
 if eh_admin and not st.session_state.admin_ok:
-    st.info("Insira a senha administrativa acima para acessar os indicadores gerenciais, estoque e cadastro de equipe.")
+    st.info("Insira a senha administrativa acima para acessar o controle de estoque, carga dos técnicos e relatórios.")
     st.stop()
 
-# ===== FORMULÁRIO DE LANÇAMENTO =====
+# ===== FORMULÁRIO DE LANÇAMENTO EM CAMPO =====
 def form_lancamento():
     ativos = df_tec[df_tec["Status"].str.strip().str.lower() == "ativo"]
 
     if ativos.empty:
-        st.warning("Nenhum técnico ativo encontrado. Acesse Gestão / Almoxarifado e verifique a coluna Status.")
+        st.warning("Nenhum técnico ativo encontrado. Acesse Gestão / Almoxarifado e verifique a equipe.")
         return
 
     opcoes_tec = {"Selecione seu ID ou Nome...": ("", "")}
@@ -526,20 +551,54 @@ def form_lancamento():
         st.markdown("""
         <div class="section-head">
             <h3 class="section-title">Registro de Equipamento (ONU)</h3>
-            <p class="section-desc">Preencha os dados do equipamento instalado, retirado ou glosado</p>
+            <p class="section-desc">Selecione seu ID para carregar sua carga ou informe os dados do equipamento</p>
         </div>
         """, unsafe_allow_html=True)
-        
+
+        tec_escolhido = st.selectbox(
+            "Técnico Responsável (ID — Nome Completo) *",
+            options=list(opcoes_tec.keys()),
+            help="Selecione seu ID para visualizar as ONUs disponíveis na sua carga"
+        )
+        id_tec_sel, nome_tec_sel = opcoes_tec[tec_escolhido]
+
+        # Verifica se o técnico selecionado possui ONUs em carga no Estoque
+        carga_tec = pd.DataFrame()
+        if id_tec_sel and not df_est.empty:
+            carga_tec = df_est[(df_est["ID Técnico"] == id_tec_sel) & (df_est["Status"] == "Em Carga")]
+
+        serial_da_carga = ""
+        fab_padrao = "ZTE"
+        mod_padrao = None
+
+        if not carga_tec.empty:
+            st.info(f"📦 Você possui **{len(carga_tec)}** equipamento(s) em carga no momento.")
+            opcoes_carga = ["Digitar / Ler outro Serial manualmente..."] + [
+                f"{r['Serial']} ({r['Fabricante']} • {r['Modelo']})" for _, r in carga_tec.iterrows()
+            ]
+            escolha_carga = st.selectbox("Selecionar ONU da Minha Carga (Atalho)", opcoes_carga)
+            if escolha_carga != "Digitar / Ler outro Serial manualmente...":
+                serial_da_carga = escolha_carga.split(" (")[0]
+                linha_eq = carga_tec[carga_tec["Serial"] == serial_da_carga].iloc[0]
+                if linha_eq["Fabricante"] in MODELOS:
+                    fab_padrao = linha_eq["Fabricante"]
+                    if linha_eq["Modelo"] in MODELOS[fab_padrao]:
+                        mod_padrao = linha_eq["Modelo"]
+
         c_top1, c_top2 = st.columns(2)
         with c_top1:
-            tecnologia = st.selectbox("Fabricante *", ["ZTE", "HUAWEI", "NOKIA"])
+            lista_fabs = ["ZTE", "HUAWEI", "NOKIA"]
+            idx_fab = lista_fabs.index(fab_padrao) if fab_padrao in lista_fabs else 0
+            tecnologia = st.selectbox("Fabricante *", lista_fabs, index=idx_fab)
         with c_top2:
-            modelo = st.selectbox("Modelo do Equipamento *", list(MODELOS[tecnologia].keys()))
+            lista_mods = list(MODELOS[tecnologia].keys())
+            idx_mod = lista_mods.index(mod_padrao) if mod_padrao in lista_mods else 0
+            modelo = st.selectbox("Modelo do Equipamento *", lista_mods, index=idx_mod)
         
         wifi = MODELOS[tecnologia][modelo]
         st.markdown(f'<div class="spec-pill">Padrão Identificado: {wifi}</div>', unsafe_allow_html=True)
 
-        serial_lido = ""
+        serial_lido = serial_da_carga
         with st.expander("Ler Serial (SN) pela Câmera do Celular", expanded=False):
             st.caption("Enquadre o código de barras (SN) na etiqueta traseira da ONU.")
             foto = st.camera_input("Câmera", label_visibility="collapsed")
@@ -557,12 +616,6 @@ def form_lancamento():
                         st.warning("Código não identificado. Tente novamente ou digite manualmente.")
 
         with st.form("form_onu", clear_on_submit=True):
-            tec_escolhido = st.selectbox(
-                "Técnico Responsável (ID — Nome Completo) *",
-                options=list(opcoes_tec.keys()),
-                help="Digite seu nome ou número de ID para filtrar rapidamente"
-            )
-            
             c1, c2 = st.columns(2)
             with c1:
                 tipo_servico = st.selectbox("Tipo de Serviço / Ocorrência *", TIPOS_SERVICO)
@@ -572,35 +625,39 @@ def form_lancamento():
                 contrato = st.text_input("Número do Contrato *", placeholder="Ex: 12345").upper().strip()
             
             st.markdown("")
-            enviar = st.form_submit_button("Confirmar e Salvar Registro", use_container_width=True)
+            enviar = st.form_submit_button("Confirmar e Baixar no Estoque", use_container_width=True)
             
             if enviar:
                 st.cache_data.clear()
                 df_atual = ler_aba("ONUs", COLUNAS_ONU)
-                id_tec, nome_tec = opcoes_tec[tec_escolhido]
 
-                if not id_tec or not serial or not contrato:
-                    st.error("Selecione o Técnico e preencha o Serial e o Contrato.")
+                if not id_tec_sel or not serial or not contrato:
+                    st.error("Selecione o Técnico acima e preencha o Serial e o Contrato.")
                 elif len(serial) < 8:
                     st.error("O Serial informado parece incompleto (mínimo 8 caracteres).")
                 elif serial in df_atual["Serial"].values:
-                    st.warning(f"O Serial {serial} já consta registrado na base.")
+                    st.warning(f"O Serial {serial} já possui registro finalizado na aba ONUs.")
                 else:
-                    with st.spinner("Sincronizando com a nuvem..."):
+                    with st.spinner("Registrando e atualizando saldo de estoque..."):
+                        data_fmt = data_lanc.strftime("%d/%m/%Y")
                         nova_linha = [
                             tecnologia,
                             modelo,
                             wifi,
-                            data_lanc.strftime("%d/%m/%Y"),
+                            data_fmt,
                             serial,
                             contrato,
-                            id_tec,
-                            nome_tec,
+                            id_tec_sel,
+                            nome_tec_sel,
                             tipo_servico
                         ]
                         adicionar_linha("ONUs", nova_linha)
+                        sincronizar_baixa_estoque(
+                            serial, tecnologia, modelo, wifi, data_fmt,
+                            contrato, id_tec_sel, nome_tec_sel, tipo_servico
+                        )
                         st.session_state.meus_lancamentos += 1
-                    st.toast(f"Registrado com sucesso: {tecnologia} • {serial}", icon="✅")
+                    st.toast(f"Baixa realizada: {tecnologia} • {serial}", icon="✅")
                     st.rerun()
 
 # ===== VISÃO TÉCNICO =====
@@ -610,31 +667,221 @@ if not eh_admin:
     form_lancamento()
     st.stop()
 
-# ===== VISÃO ADMIN (KPIs + GRÁFICOS + ABAS) =====
-total = len(df)
-w6 = len(df[df['Wi-Fi'] == 'Wi-Fi 6']) if total else 0
-w5 = len(df[df['Wi-Fi'] == 'Wi-Fi 5']) if total else 0
-hoje_str = date.today().strftime("%d/%m/%Y")
-hoje_qtd = len(df[df['Data'] == hoje_str]) if total else 0
+# ===== VISÃO ADMIN (KPIs DE ESTOQUE + OPERAÇÃO) =====
+disp_almox = len(df_est[df_est["Status"] == "Disponível Almox."]) if not df_est.empty else 0
+em_carga = len(df_est[df_est["Status"] == "Em Carga"]) if not df_est.empty else 0
+instaladas = len(df_est[df_est["Status"] == "Instalado"]) if not df_est.empty else 0
+dev_central = len(df_est[df_est["Status"] == "Devolução Central"]) if not df_est.empty else 0
 
 k1, k2, k3, k4 = st.columns(4)
 with k1:
-    st.markdown(f'<div class="kpi-box"><p class="kpi-label">Total de Registros</p><p class="kpi-num">{total}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="kpi-box emerald"><p class="kpi-label">Disponível Almoxarifado</p><p class="kpi-num">{disp_almox}</p><p class="kpi-sub">Pronto para entrega</p></div>', unsafe_allow_html=True)
 with k2:
-    st.markdown(f'<div class="kpi-box cyan"><p class="kpi-label">Equipamentos Wi-Fi 6</p><p class="kpi-num">{w6}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="kpi-box cyan"><p class="kpi-label">Em Carga (Técnicos)</p><p class="kpi-num">{em_carga}</p><p class="kpi-sub">Na rua com a equipe</p></div>', unsafe_allow_html=True)
 with k3:
-    st.markdown(f'<div class="kpi-box amber"><p class="kpi-label">Equipamentos Wi-Fi 5</p><p class="kpi-num">{w5}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="kpi-box"><p class="kpi-label">Instaladas (Clientes)</p><p class="kpi-num">{instaladas}</p><p class="kpi-sub">Ativação / ME</p></div>', unsafe_allow_html=True)
 with k4:
-    st.markdown(f'<div class="kpi-box emerald"><p class="kpi-label">Movimentação Hoje</p><p class="kpi-num">{hoje_qtd}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="kpi-box amber"><p class="kpi-label">Devolução p/ Central</p><p class="kpi-num">{dev_central}</p><p class="kpi-sub">Recolhidas / Upgrade / Queima</p></div>', unsafe_allow_html=True)
 
 st.markdown("")
 
-aba1, aba2, aba3 = st.tabs(["Novo Lançamento", "Base & Indicadores", "Equipe Técnica"])
+aba_est, aba_hist, aba_lanc, aba_tec = st.tabs([
+    "📦 Estoque & Carga",
+    "📊 Histórico & Gráficos",
+    "📝 Lançar Campo",
+    "👷 Equipe Técnica"
+])
 
-with aba1:
-    form_lancamento()
+# ===== ABA 1: CONTROLE COMPLETO DE ESTOQUE E CARGA =====
+with aba_est:
+    col_e1, col_e2 = st.columns(2, gap="medium")
 
-with aba2:
+    # BLOCO A: ENTRADA DE REMESSA NO ALMOXARIFADO
+    with col_e1:
+        with st.container(border=True):
+            st.markdown('<h3 class="section-title">1. Entrada no Almoxarifado</h3>', unsafe_allow_html=True)
+            st.caption("Cadastre os seriais recebidos (bipe com leitor USB/Bluetooth ou cole um por linha).")
+
+            c_ef1, c_ef2 = st.columns(2)
+            with c_ef1:
+                est_fab = st.selectbox("Fabricante (Entrada)", ["ZTE", "HUAWEI", "NOKIA"], key="est_fab")
+            with c_ef2:
+                est_mod = st.selectbox("Modelo (Entrada)", list(MODELOS[est_fab].keys()), key="est_mod")
+            est_wifi = MODELOS[est_fab][est_mod]
+
+            with st.form("form_entrada_estoque", clear_on_submit=True):
+                seriais_in = st.text_area(
+                    "Lista de Seriais (SN) *",
+                    placeholder="ZTEGC1000001\nZTEGC1000002\nZTEGC1000003",
+                    height=135
+                )
+                btn_ent = st.form_submit_button("Registrar Entrada no Estoque", use_container_width=True)
+
+                if btn_ent:
+                    lista_sn = [s.strip().upper() for s in seriais_in.splitlines() if s.strip()]
+                    if not lista_sn:
+                        st.error("Insira pelo menos um Serial.")
+                    else:
+                        st.cache_data.clear()
+                        df_e_atual = ler_aba("Estoque", COLUNAS_EST)
+                        existentes_est = set(df_e_atual["Serial"].tolist()) if not df_e_atual.empty else set()
+                        novos_est = []
+                        dups_est = []
+                        hoje_fmt = date.today().strftime("%d/%m/%Y")
+
+                        for sn in lista_sn:
+                            if sn in existentes_est:
+                                dups_est.append(sn)
+                            else:
+                                novos_est.append({
+                                    "Serial": sn,
+                                    "Fabricante": est_fab,
+                                    "Modelo": est_mod,
+                                    "Wi-Fi": est_wifi,
+                                    "Status": "Disponível Almox.",
+                                    "ID Técnico": "",
+                                    "Técnico": "ALMOXARIFADO",
+                                    "Contrato": "",
+                                    "Última Movimentação": hoje_fmt
+                                })
+                                existentes_est.add(sn)
+
+                        if novos_est:
+                            with st.spinner("Gravando entrada no estoque..."):
+                                df_e_atual = pd.concat([df_e_atual, pd.DataFrame(novos_est)], ignore_index=True)
+                                sobrescrever_aba("Estoque", df_e_atual)
+                            st.success(f"{len(novos_est)} ONU(s) adicionada(s) ao estoque!")
+                        if dups_est:
+                            st.warning(f"Seriais já cadastrados anteriormente (ignorados): {', '.join(dups_est[:10])}")
+                        if novos_est:
+                            st.rerun()
+
+    # BLOCO B: ENTREGAR CARGA PARA TÉCNICO
+    with col_e2:
+        with st.container(border=True):
+            st.markdown('<h3 class="section-title">2. Transferir Carga para Técnico</h3>', unsafe_allow_html=True)
+            st.caption("Selecione o técnico e os seriais disponíveis no almoxarifado para liberar a carga.")
+
+            ativos_est = df_tec[df_tec["Status"].str.strip().str.lower() == "ativo"]
+            disp_df = df_est[df_est["Status"] == "Disponível Almox."] if not df_est.empty else pd.DataFrame()
+
+            if ativos_est.empty:
+                st.warning("Cadastre técnicos ativos na aba Equipe Técnica.")
+            elif disp_df.empty:
+                st.info("Nenhuma ONU disponível no almoxarifado no momento. Faça uma entrada ao lado.")
+            else:
+                op_tec_carga = {f"{r['ID']} — {r['Nome Completo']}": (r["ID"], r["Nome Completo"]) for _, r in ativos_est.iterrows()}
+                op_sn_disp = [f"{r['Serial']} ({r['Fabricante']} • {r['Modelo']})" for _, r in disp_df.iterrows()]
+
+                with st.form("form_carga_tec", clear_on_submit=True):
+                    tec_destino = st.selectbox("Técnico que vai retirar *", list(op_tec_carga.keys()))
+                    seriais_escolhidos = st.multiselect(
+                        "Selecione os Seriais para Carga *",
+                        options=op_sn_disp,
+                        placeholder="Digite ou selecione os seriais..."
+                    )
+                    btn_carga = st.form_submit_button("Confirmar Saída para Técnico", use_container_width=True)
+
+                    if btn_carga:
+                        if not seriais_escolhidos:
+                            st.error("Selecione pelo menos um Serial disponível.")
+                        else:
+                            st.cache_data.clear()
+                            df_e_atual = ler_aba("Estoque", COLUNAS_EST)
+                            id_dest, nome_dest = op_tec_carga[tec_destino]
+                            sns_para_carga = [item.split(" (")[0] for item in seriais_escolhidos]
+                            hoje_fmt = date.today().strftime("%d/%m/%Y")
+
+                            df_e_atual.loc[df_e_atual["Serial"].isin(sns_para_carga), "Status"] = "Em Carga"
+                            df_e_atual.loc[df_e_atual["Serial"].isin(sns_para_carga), "ID Técnico"] = id_dest
+                            df_e_atual.loc[df_e_atual["Serial"].isin(sns_para_carga), "Técnico"] = nome_dest
+                            df_e_atual.loc[df_e_atual["Serial"].isin(sns_para_carga), "Última Movimentação"] = hoje_fmt
+
+                            with st.spinner("Transferindo carga..."):
+                                sobrescrever_aba("Estoque", df_e_atual)
+                            st.success(f"{len(sns_para_carga)} ONU(s) transferida(s) para {id_dest} — {nome_dest}!")
+                            st.rerun()
+
+    # BLOCO C: MATRIZ DE SALDO POR MODELO E STATUS + CONSULTA DETALHADA
+    with st.container(border=True):
+        st.markdown('<h3 class="section-title">3. Posição Consolidada do Estoque</h3>', unsafe_allow_html=True)
+
+        if df_est.empty:
+            st.info("Ainda não há equipamentos registrados na aba Estoque. Utilize o formulário acima para dar entrada.")
+        else:
+            resumo_est = pd.crosstab(
+                index=[df_est["Fabricante"], df_est["Modelo"]],
+                columns=df_est["Status"]
+            ).reset_index()
+            colunas_status = [c for c in resumo_est.columns if c not in ["Fabricante", "Modelo"]]
+            resumo_est["Total Geral"] = resumo_est[colunas_status].sum(axis=1)
+            st.dataframe(resumo_est, use_container_width=True, hide_index=True)
+
+            st.markdown("---")
+            st.markdown("**Rastreamento Individual por Serial**")
+            fe1, fe2, fe3 = st.columns(3)
+            with fe1:
+                f_st_est = st.selectbox("Filtrar Status", ["Todos", "Disponível Almox.", "Em Carga", "Instalado", "Devolução Central"])
+            with fe2:
+                f_fab_est = st.selectbox("Filtrar Fabricante", ["Todos", "ZTE", "HUAWEI", "NOKIA"])
+            with fe3:
+                busca_est = st.text_input("Buscar Serial, Técnico ou Contrato", placeholder="Ex: ZTEGC ou TEC-001...")
+
+            df_est_f = df_est.copy()
+            if f_st_est != "Todos":
+                df_est_f = df_est_f[df_est_f["Status"] == f_st_est]
+            if f_fab_est != "Todos":
+                df_est_f = df_est_f[df_est_f["Fabricante"] == f_fab_est]
+            if busca_est:
+                be = busca_est.upper().strip()
+                df_est_f = df_est_f[
+                    df_est_f["Serial"].str.upper().str.contains(be, na=False) |
+                    df_est_f["ID Técnico"].str.upper().str.contains(be, na=False) |
+                    df_est_f["Técnico"].str.upper().str.contains(be, na=False) |
+                    df_est_f["Contrato"].str.upper().str.contains(be, na=False)
+                ]
+
+            st.caption(f"Exibindo {len(df_est_f)} de {len(df_est)} equipamentos cadastrados no inventário.")
+            st.dataframe(df_est_f, use_container_width=True, hide_index=True)
+
+            c_dl1, c_dl2 = st.columns(2)
+            with c_dl1:
+                csv_est = df_est.to_csv(index=False, sep=";").encode("utf-8-sig")
+                st.download_button(
+                    "Exportar Inventário Completo (.csv)",
+                    csv_est,
+                    f"UltraNet_Inventario_ONU_{date.today().strftime('%Y%m%d')}.csv",
+                    "text/csv",
+                    use_container_width=True
+                )
+            with c_dl2:
+                df_dev = df_est[df_est["Status"] == "Devolução Central"]
+                csv_dev = df_dev.to_csv(index=False, sep=";").encode("utf-8-sig")
+                st.download_button(
+                    f"Exportar Lista de Devolução Central ({len(df_dev)})",
+                    csv_dev,
+                    f"UltraNet_Devolucao_Central_{date.today().strftime('%Y%m%d')}.csv",
+                    "text/csv",
+                    use_container_width=True,
+                    disabled=df_dev.empty
+                )
+
+            with st.expander("Reintegrar Serial de Carga para Disponível no Almoxarifado"):
+                dev_opcoes = [""] + df_est[df_est["Status"] == "Em Carga"]["Serial"].tolist()
+                sn_devolver = st.selectbox("Selecione o Serial devolvido sem uso pelo técnico", dev_opcoes)
+                if sn_devolver and st.button(f"Voltar {sn_devolver} para Disponível Almox."):
+                    with st.spinner("Atualizando status..."):
+                        df_est.loc[df_est["Serial"] == sn_devolver, "Status"] = "Disponível Almox."
+                        df_est.loc[df_est["Serial"] == sn_devolver, "ID Técnico"] = ""
+                        df_est.loc[df_est["Serial"] == sn_devolver, "Técnico"] = "ALMOXARIFADO"
+                        df_est.loc[df_est["Serial"] == sn_devolver, "Contrato"] = ""
+                        df_est.loc[df_est["Serial"] == sn_devolver, "Última Movimentação"] = date.today().strftime("%d/%m/%Y")
+                        sobrescrever_aba("Estoque", df_est)
+                    st.success(f"{sn_devolver} retornou para Disponível Almox.")
+                    st.rerun()
+
+# ===== ABA 2: HISTÓRICO DE CAMPO & GRÁFICOS =====
+with aba_hist:
     if not df.empty:
         g1, g2 = st.columns(2, gap="medium")
         with g1:
@@ -649,21 +896,15 @@ with aba2:
                 st.bar_chart(cont_fab, color="#0284C7", height=220)
 
     with st.container(border=True):
-        c_head, c_ref = st.columns([4, 1], vertical_alignment="center")
-        with c_head:
-            st.markdown('<h3 class="section-title">Consulta e Auditoria de Base</h3>', unsafe_allow_html=True)
-        with c_ref:
-            if st.button("Atualizar Base", use_container_width=True):
-                st.cache_data.clear()
-                st.rerun()
+        st.markdown('<h3 class="section-title">Histórico de Ativações e Devoluções (Campo)</h3>', unsafe_allow_html=True)
 
         f1, f2, f3 = st.columns(3)
         with f1:
-            f_marca = st.selectbox("Fabricante", ["Todas", "ZTE", "HUAWEI", "NOKIA"])
+            f_marca = st.selectbox("Fabricante", ["Todas", "ZTE", "HUAWEI", "NOKIA"], key="hist_fab")
         with f2:
-            f_motivo = st.selectbox("Tipo de Serviço / Ocorrência", ["Todos"] + TIPOS_SERVICO)
+            f_motivo = st.selectbox("Tipo de Serviço / Ocorrência", ["Todos"] + TIPOS_SERVICO, key="hist_mot")
         with f3:
-            busca = st.text_input("Pesquisa Rápida", placeholder="Serial, Contrato, ID ou Técnico...")
+            busca = st.text_input("Pesquisa Rápida", placeholder="Serial, Contrato, ID ou Técnico...", key="hist_busca")
 
         df_f = df.copy()
         if f_marca != "Todas":
@@ -684,11 +925,11 @@ with aba2:
 
         if not df.empty:
             st.markdown("")
-            csv_excel = df.to_csv(index=False, sep=";").encode('utf-8-sig')
+            csv_excel = df.to_csv(index=False, sep=";").encode("utf-8-sig")
             st.download_button(
-                "Exportar Relatório Completo (.csv)",
+                "Exportar Histórico de Campo (.csv)",
                 csv_excel,
-                f"UltraNet_Gestao_ONU_{date.today().strftime('%Y%m%d')}.csv",
+                f"UltraNet_Historico_Campo_{date.today().strftime('%Y%m%d')}.csv",
                 "text/csv",
                 use_container_width=True
             )
@@ -702,7 +943,12 @@ with aba2:
                     st.success(f"Serial {serial_excluir} removido.")
                     st.rerun()
 
-with aba3:
+# ===== ABA 3: LANÇAMENTO PELO GESTOR =====
+with aba_lanc:
+    form_lancamento()
+
+# ===== ABA 4: EQUIPE TÉCNICA =====
+with aba_tec:
     col_t1, col_t2 = st.columns([1, 1.35], gap="medium")
     
     with col_t1:
