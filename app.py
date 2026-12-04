@@ -2,8 +2,6 @@ import streamlit as st
 import pandas as pd
 import requests
 from datetime import date
-import os
-import base64
 
 # ===== CONFIGURAÇÕES =====
 URL_PADRAO = "https://script.google.com/macros/s/AKfycby5UJczDKfiHP5ogAt60Rm5G-z_pgJQ3Fnd4gqkMYqE1ydu4DtnSEBoCcS-GB84NzuN/exec"
@@ -27,18 +25,22 @@ try:
 except Exception:
     TEM_LEITOR = False
 
-st.set_page_config(page_title="UltraNet • Controle de ONU", page_icon="📦", layout="wide")
+st.set_page_config(page_title="UltraNet • Gestão de ONU", page_icon="🌐", layout="wide")
 
-# ===== ESTILO CORPORATIVO (LIGHT MODE / NAVY) =====
+# ===== DESIGN SYSTEM CORPORATIVO (SAAS TELECOM) =====
 st.markdown("""
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap');
 
   html, body, [class*="css"] {
-      font-family: 'Inter', sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
-  /* Oculta elementos padrão do Streamlit */
+  h1, h2, h3, h4, .brand-name {
+      font-family: 'Plus Jakarta Sans', sans-serif !important;
+  }
+
+  /* Remove ruídos da interface padrão */
   #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {
       visibility: hidden !important;
       height: 0 !important;
@@ -48,175 +50,308 @@ st.markdown("""
       height: 0 !important;
   }
 
-  /* Fundo geral off-white limpo */
+  /* Fundo principal sofisticado */
   [data-testid="stAppViewContainer"], .main {
-      background-color: #F8FAFC !important;
+      background-color: #F1F5F9 !important;
       color: #0F172A !important;
   }
 
   .block-container {
-      padding-top: 1.2rem !important;
-      padding-bottom: 2.5rem !important;
-      max-width: 1160px !important;
+      padding-top: 1.4rem !important;
+      padding-bottom: 3rem !important;
+      max-width: 1140px !important;
   }
 
-  /* Cartões brancos com borda sutil */
+  /* Cartões de superfície elevada */
   [data-testid="stVerticalBlockBorderWrapper"] {
       background-color: #FFFFFF !important;
       border: 1px solid #E2E8F0 !important;
-      border-radius: 12px !important;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
-      padding: 1.15rem !important;
+      border-radius: 14px !important;
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03) !important;
+      padding: 1.35rem !important;
   }
 
-  /* Cabeçalho Executivo Navy Integrado com Logo */
-  .exec-header {
-      background: linear-gradient(135deg, #0F2A44 0%, #173B61 100%);
-      padding: 16px 24px;
-      border-radius: 14px;
+  /* HERO HEADER CORPORATIVO */
+  .saas-hero {
+      background: radial-gradient(circle at 90% 10%, #1E3A8A 0%, #0F2A44 55%, #091929 100%);
+      padding: 22px 28px;
+      border-radius: 16px;
       color: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 14px;
-      box-shadow: 0 4px 14px rgba(15, 42, 68, 0.14);
-      margin-bottom: 16px;
+      gap: 16px;
+      box-shadow: 0 10px 25px -5px rgba(15, 42, 68, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 18px;
+      position: relative;
+      overflow: hidden;
   }
-  .exec-left {
+  .saas-hero::after {
+      content: "";
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 180px;
+      height: 180px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, transparent 70%);
+      pointer-events: none;
+  }
+
+  .brand-lockup {
       display: flex;
       align-items: center;
-      gap: 18px;
+      gap: 16px;
   }
-  .exec-logo-box {
-      background-color: #1A1829;
-      padding: 6px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+  .brand-icon-wrap {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(37, 99, 235, 0.25) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.35);
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
   }
-  .exec-logo-box img {
-      height: 46px;
-      width: auto;
-      display: block;
+  .brand-text-group {
+      display: flex;
+      flex-direction: column;
   }
-  .exec-title {
-      margin: 0;
-      font-size: 22px;
+  .brand-top-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+  }
+  .brand-name {
+      font-size: 23px;
       font-weight: 800;
-      letter-spacing: -0.4px;
-      color: #FFFFFF !important;
-      line-height: 1.2;
-  }
-  .exec-sub {
-      margin: 3px 0 0 0;
-      font-size: 13px;
-      color: #CBD5E1 !important;
-      font-weight: 500;
-  }
-  .exec-pill {
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #F8FAFC;
-      white-space: nowrap;
-  }
-
-  /* KPI Cards */
-  .kpi-card {
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-left: 4px solid #0F2A44;
-      border-radius: 10px;
-      padding: 14px 18px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-      margin-bottom: 8px;
-  }
-  .kpi-card.accent { border-left-color: #0284C7; }
-  .kpi-card.success { border-left-color: #059669; }
-  .kpi-card.warning { border-left-color: #D97706; }
-  .kpi-title {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: #64748B;
-      margin: 0 0 4px 0;
-  }
-  .kpi-value {
-      font-size: 28px;
-      font-weight: 800;
-      color: #0F2A44;
+      letter-spacing: -0.6px;
+      color: #FFFFFF;
       margin: 0;
       line-height: 1.1;
   }
+  .brand-name span {
+      color: #38BDF8;
+  }
+  .module-tag {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7DD3FC;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 3px 9px;
+      border-radius: 6px;
+  }
+  .brand-sub {
+      margin: 5px 0 0 0;
+      font-size: 13px;
+      color: #94A3B8;
+      font-weight: 400;
+  }
 
-  /* Botões */
+  .status-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+  }
+  .status-pill {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #E2E8F0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+  }
+  .live-dot {
+      width: 8px;
+      height: 8px;
+      background-color: #10B981;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #10B981;
+  }
+
+  /* Títulos de Seção internos */
+  .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #F1F5F9;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+  }
+  .section-title {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      color: #0F2A44;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+  }
+  .section-desc {
+      font-size: 12.5px;
+      color: #64748B;
+      margin: 2px 0 0 0;
+  }
+
+  /* Estilização do Radio como Segmented Control (Pílulas) */
+  div[role="radiogroup"] {
+      background-color: #F1F5F9;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #E2E8F0;
+      display: inline-flex;
+      gap: 4px;
+  }
+  div[role="radiogroup"] label {
+      background-color: transparent;
+      padding: 6px 14px !important;
+      border-radius: 7px !important;
+      margin: 0 !important;
+      transition: all 0.15s ease;
+  }
+  div[role="radiogroup"] label[data-checked="true"],
+  div[role="radiogroup"] label:has(input:checked) {
+      background-color: #FFFFFF !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+      font-weight: 600 !important;
+      color: #0F2A44 !important;
+  }
+  /* Esconde a bolinha vermelha padrão do radio */
+  div[role="radiogroup"] label > div:first-child {
+      display: none !important;
+  }
+
+  /* KPI Cards Executivos */
+  .kpi-box {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 16px 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 8px;
+  }
+  .kpi-box::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: #0F2A44;
+  }
+  .kpi-box.cyan::before { background: #0284C7; }
+  .kpi-box.amber::before { background: #D97706; }
+  .kpi-box.emerald::before { background: #059669; }
+  .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #64748B;
+      margin: 0 0 6px 0;
+  }
+  .kpi-num {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 30px;
+      font-weight: 800;
+      color: #0F172A;
+      margin: 0;
+      line-height: 1;
+      letter-spacing: -0.8px;
+  }
+
+  /* Inputs e Selects com foco corporativo */
+  .stTextInput input, .stSelectbox div[data-baseweb="select"] > div, .stDateInput input, .stTextArea textarea {
+      border-radius: 9px !important;
+      border-color: #CBD5E1 !important;
+      background-color: #F8FAFC !important;
+      font-size: 14px !important;
+  }
+  .stTextInput input:focus, .stTextArea textarea:focus {
+      border-color: #0284C7 !important;
+      background-color: #FFFFFF !important;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12) !important;
+  }
+
+  /* Botão Principal CTA */
   .stButton > button, .stFormSubmitButton > button {
-      background-color: #0F2A44 !important;
+      background: linear-gradient(135deg, #0F2A44 0%, #1E3A8A 100%) !important;
       color: #FFFFFF !important;
       border: none !important;
-      border-radius: 8px !important;
-      font-weight: 600 !important;
-      height: 46px !important;
-      transition: all 0.2s ease;
+      border-radius: 10px !important;
+      font-family: 'Plus Jakarta Sans', sans-serif !important;
+      font-weight: 700 !important;
+      font-size: 14px !important;
+      letter-spacing: 0.3px !important;
+      height: 48px !important;
+      box-shadow: 0 4px 12px rgba(15, 42, 68, 0.18) !important;
+      transition: transform 0.15s ease, box-shadow 0.15s ease !important;
   }
   .stButton > button:hover, .stFormSubmitButton > button:hover {
-      background-color: #1E3A8A !important;
-      box-shadow: 0 4px 10px rgba(30, 58, 138, 0.2) !important;
+      transform: translateY(-1px) !important;
+      box-shadow: 0 6px 16px rgba(30, 58, 138, 0.28) !important;
   }
   .stDownloadButton > button {
-      background-color: #059669 !important;
+      background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
       color: #FFFFFF !important;
       border: none !important;
-      border-radius: 8px !important;
-      font-weight: 600 !important;
+      border-radius: 10px !important;
+      font-weight: 700 !important;
       height: 46px !important;
   }
 
-  /* Badge Wi-Fi */
-  .wifi-badge {
-      display: inline-block;
-      background-color: #EFF6FF;
-      color: #1D4ED8;
-      border: 1px solid #BFDBFE;
-      padding: 4px 12px;
-      border-radius: 6px;
+  /* Spec Badge (Wi-Fi) */
+  .spec-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: #F0F9FF;
+      color: #0369A1;
+      border: 1px solid #BAE6FD;
+      padding: 5px 12px;
+      border-radius: 8px;
       font-size: 12px;
       font-weight: 700;
-      margin-bottom: 10px;
+      margin-bottom: 14px;
   }
 
-  /* Abas */
+  /* Abas Estilo Navegação Moderna */
   .stTabs [data-baseweb="tab-list"] {
-      gap: 6px;
-      background-color: transparent;
+      gap: 8px;
+      border-bottom: 1px solid #E2E8F0;
+      padding-bottom: 0;
   }
   .stTabs [data-baseweb="tab"] {
-      background-color: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-radius: 8px 8px 0 0;
+      background-color: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 6px 6px 0 0;
       padding: 10px 18px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
       font-weight: 600;
-      color: #475569;
+      font-size: 14px;
+      color: #64748B;
   }
   .stTabs [aria-selected="true"] {
-      background-color: #0F2A44 !important;
-      color: #FFFFFF !important;
-      border-color: #0F2A44 !important;
+      background-color: #FFFFFF !important;
+      color: #0F2A44 !important;
+      border-bottom: 3px solid #0284C7 !important;
   }
 
-  /* Ajustes responsivos para celular */
   @media (max-width: 640px) {
-      .exec-header { padding: 14px 16px; }
-      .exec-title { font-size: 18px; }
-      .exec-logo-box img { height: 38px; }
-      .exec-pill { display: none; }
+      .saas-hero { padding: 18px 18px; }
+      .brand-name { font-size: 20px; }
+      .status-cluster { display: none; }
   }
 </style>
 """, unsafe_allow_html=True)
@@ -240,13 +375,6 @@ TIPOS_SERVICO = [
 
 COLUNAS_ONU = ["Tecnologia", "Modelo", "Wi-Fi", "Data", "Serial", "Contrato", "ID Técnico", "Técnico", "Motivo da Glosa"]
 COLUNAS_TEC = ["ID", "Nome Completo", "Status"]
-
-def carregar_logo_base64():
-    for nome in ["logo.png", "logo.png.png"]:
-        if os.path.exists(nome):
-            with open(nome, "rb") as f:
-                return base64.b64encode(f.read()).decode("utf-8")
-    return None
 
 # --- FUNÇÕES DE COMUNICAÇÃO COM GOOGLE SHEETS ---
 @st.cache_data(ttl=15)
@@ -289,24 +417,34 @@ def gerar_proximo_id(df_t):
 df = ler_aba("ONUs", COLUNAS_ONU)
 df_tec = ler_aba("Tecnicos", COLUNAS_TEC)
 
-# --- CABEÇALHO EXECUTIVO UNIFICADO ---
-logo_b64 = carregar_logo_base64()
-logo_html = f'<div class="exec-logo-box"><img src="data:image/png;base64,{logo_b64}" alt="UltraNet"></div>' if logo_b64 else ""
-
+# --- HERO HEADER COM LOGO VETORIAL EXCLUSIVA ULTRANET ---
 st.markdown(f"""
-<div class="exec-header">
-    <div class="exec-left">
-        {logo_html}
-        <div>
-            <h1 class="exec-title">UltraNet • Controle de ONU</h1>
-            <p class="exec-sub">Gestão de Ativações, Glosas e Rastreabilidade de Equipamentos</p>
+<div class="saas-hero">
+    <div class="brand-lockup">
+        <div class="brand-icon-wrap">
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 11C11.5 6.5 20.5 6.5 26 11" stroke="#38BDF8" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M9.5 15.5C13.2 12.5 18.8 12.5 22.5 15.5" stroke="#7DD3FC" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M10 19V22.5C10 25.5 12.6 27.5 16 27.5C19.4 27.5 22 25.5 22 22.5V19" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+                <circle cx="16" cy="20.5" r="2.2" fill="#38BDF8"/>
+            </svg>
+        </div>
+        <div class="brand-text-group">
+            <div class="brand-top-row">
+                <h1 class="brand-name">Ultra<span>Net</span></h1>
+                <span class="module-tag">Almoxarifado &amp; Campo</span>
+            </div>
+            <p class="brand-sub">Plataforma de Rastreabilidade de ONUs, Ativações e Glosas</p>
         </div>
     </div>
-    <div class="exec-pill">📅 {date.today().strftime('%d/%m/%Y')}</div>
+    <div class="status-cluster">
+        <div class="status-pill"><span class="live-dot"></span> Base Sincronizada</div>
+        <div class="status-pill">{date.today().strftime('%d/%m/%Y')}</div>
+    </div>
 </div>
 """, unsafe_allow_html=True)
 
-# --- BARRA DE PERFIL E AUTENTICAÇÃO ---
+# --- BARRA DE PERFIL (SEGMENTED CONTROL) ---
 if "admin_ok" not in st.session_state:
     st.session_state.admin_ok = False
 if "meus_lancamentos" not in st.session_state:
@@ -315,16 +453,16 @@ if "meus_lancamentos" not in st.session_state:
 with st.container(border=True):
     col_modo, col_senha = st.columns([1.4, 2.2], vertical_alignment="center")
     with col_modo:
-        modo = st.radio("Perfil de Acesso:", ["👷 Operação / Técnico", "🔐 Gestão / Almoxarifado"], horizontal=True)
-        eh_admin = modo.startswith("🔐")
+        modo = st.radio("Perfil de Acesso", ["Operação / Técnico", "Gestão / Almoxarifado"], horizontal=True, label_visibility="collapsed")
+        eh_admin = modo == "Gestão / Almoxarifado"
 
     with col_senha:
         if eh_admin and not st.session_state.admin_ok:
             c_in, c_btn = st.columns([2.2, 1])
             with c_in:
-                senha = st.text_input("Senha", type="password", placeholder="Senha administrativa...", label_visibility="collapsed")
+                senha = st.text_input("Senha", type="password", placeholder="Digite a senha administrativa...", label_visibility="collapsed")
             with c_btn:
-                if st.button("Acessar Painel", use_container_width=True):
+                if st.button("Entrar no Painel", use_container_width=True):
                     if senha == SENHA_ADMIN:
                         st.session_state.admin_ok = True
                         st.rerun()
@@ -333,24 +471,24 @@ with st.container(border=True):
         elif eh_admin and st.session_state.admin_ok:
             c_ok, c_out = st.columns([2.5, 1])
             with c_ok:
-                st.success("Sessão administrativa ativa • Acesso total liberado")
+                st.success("Acesso administrativo autenticado")
             with c_out:
-                if st.button("Encerrar Sessão", use_container_width=True):
+                if st.button("Sair", use_container_width=True):
                     st.session_state.admin_ok = False
                     st.rerun()
         else:
-            st.caption("🔒 **Modo Operacional:** Registro rápido de campo. Estoque e relatórios restritos à gestão.")
+            st.caption("Modo Operacional ativo • Lançamento rápido de equipamentos em campo.")
 
 if eh_admin and not st.session_state.admin_ok:
-    st.info("Insira a senha administrativa acima para visualizar os indicadores, estoque e cadastro de equipe.")
+    st.info("Autentique-se acima para acessar os indicadores gerenciais, estoque e cadastro de equipe.")
     st.stop()
 
-# ===== FORMULÁRIO DE LANÇAMENTO (OTIMIZADO PARA MOBILE E DESKTOP) =====
+# ===== FORMULÁRIO DE LANÇAMENTO =====
 def form_lancamento():
     ativos = df_tec[df_tec["Status"].str.strip().str.lower() == "ativo"]
 
     if ativos.empty:
-        st.warning("⚠️ Nenhum técnico ativo encontrado. Acesse o perfil **Gestão / Almoxarifado** e verifique a coluna Status na aba **Cadastro de Técnicos**.")
+        st.warning("Nenhum técnico ativo encontrado. Acesse Gestão / Almoxarifado e verifique a coluna Status.")
         return
 
     opcoes_tec = {"Selecione seu ID ou Nome...": ("", "")}
@@ -359,22 +497,27 @@ def form_lancamento():
         opcoes_tec[label] = (row["ID"], row["Nome Completo"])
 
     with st.container(border=True):
-        st.markdown("#### 📝 Registro de Equipamento (ONU)")
+        st.markdown("""
+        <div class="section-head">
+            <div>
+                <h3 class="section-title">Registro de Equipamento (ONU)</h3>
+                <p class="section-desc">Preencha os dados técnicos do equipamento instalado, retirado ou glosado</p>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
         
-        # Fabricante e Modelo dinâmicos
         c_top1, c_top2 = st.columns(2)
         with c_top1:
             tecnologia = st.selectbox("Fabricante *", ["ZTE", "HUAWEI", "NOKIA"])
         with c_top2:
-            modelo = st.selectbox("Modelo *", list(MODELOS[tecnologia].keys()))
+            modelo = st.selectbox("Modelo do Equipamento *", list(MODELOS[tecnologia].keys()))
         
         wifi = MODELOS[tecnologia][modelo]
-        st.markdown(f'<span class="wifi-badge">📶 Tecnologia: {wifi}</span>', unsafe_allow_html=True)
+        st.markdown(f'<div class="spec-pill">Padrão Identificado: {wifi}</div>', unsafe_allow_html=True)
 
-        # Leitor de câmera recolhível (não polui a tela do celular)
         serial_lido = ""
-        with st.expander("📷 Ler Serial (SN) pela Câmera do Celular", expanded=False):
-            st.caption("Aponte a câmera para o código de barras da etiqueta traseira da ONU.")
+        with st.expander("Ler Serial (SN) pela Câmera do Celular", expanded=False):
+            st.caption("Enquadre o código de barras (SN) na etiqueta traseira da ONU.")
             foto = st.camera_input("Câmera", label_visibility="collapsed")
             if foto is not None:
                 if not TEM_LEITOR:
@@ -385,27 +528,27 @@ def form_lancamento():
                     codigos = decode(gray) or decode(img)
                     if codigos:
                         serial_lido = codigos[0].data.decode("utf-8").strip().upper()
-                        st.success(f"Serial capturado: **{serial_lido}**")
+                        st.success(f"Serial capturado: {serial_lido}")
                     else:
-                        st.warning("Não foi possível ler o código. Tente novamente ou digite manualmente.")
+                        st.warning("Código não identificado. Tente novamente ou digite manualmente.")
 
         with st.form("form_onu", clear_on_submit=True):
             tec_escolhido = st.selectbox(
-                "Técnico Responsável (ID — Nome) *",
+                "Técnico Responsável (ID — Nome Completo) *",
                 options=list(opcoes_tec.keys()),
-                help="Digite seu nome ou número de ID para filtrar"
+                help="Digite seu nome ou número de ID para filtrar rapidamente"
             )
             
             c1, c2 = st.columns(2)
             with c1:
                 tipo_servico = st.selectbox("Tipo de Serviço / Ocorrência *", TIPOS_SERVICO)
-                data_lanc = st.date_input("Data", value=date.today(), format="DD/MM/YYYY")
+                data_lanc = st.date_input("Data do Registro", value=date.today(), format="DD/MM/YYYY")
             with c2:
                 serial = st.text_input("Serial (SN) *", value=serial_lido, placeholder="Ex: ZTEGC1234567").upper().strip()
-                contrato = st.text_input("Nº do Contrato *", placeholder="Ex: 12345").upper().strip()
+                contrato = st.text_input("Número do Contrato *", placeholder="Ex: 12345").upper().strip()
             
             st.markdown("")
-            enviar = st.form_submit_button("✅ SALVAR REGISTRO", use_container_width=True)
+            enviar = st.form_submit_button("Confirmar e Salvar Registro", use_container_width=True)
             
             if enviar:
                 st.cache_data.clear()
@@ -417,9 +560,9 @@ def form_lancamento():
                 elif len(serial) < 8:
                     st.error("O Serial informado parece incompleto (mínimo 8 caracteres).")
                 elif serial in df_atual["Serial"].values:
-                    st.warning(f"O Serial **{serial}** já foi registrado anteriormente.")
+                    st.warning(f"O Serial {serial} já consta registrado na base.")
                 else:
-                    with st.spinner("Salvando registro na base..."):
+                    with st.spinner("Sincronizando com a nuvem..."):
                         nova_linha = [
                             tecnologia,
                             modelo,
@@ -433,13 +576,13 @@ def form_lancamento():
                         ]
                         adicionar_linha("ONUs", nova_linha)
                         st.session_state.meus_lancamentos += 1
-                    st.toast(f"Registrado: {tecnologia} • {serial}", icon="✅")
+                    st.toast(f"Registrado com sucesso: {tecnologia} • {serial}", icon="✅")
                     st.rerun()
 
 # ===== VISÃO TÉCNICO =====
 if not eh_admin:
     if st.session_state.meus_lancamentos > 0:
-        st.success(f"✅ Você já registrou **{st.session_state.meus_lancamentos}** equipamento(s) nesta sessão.")
+        st.success(f"Você registrou {st.session_state.meus_lancamentos} equipamento(s) nesta sessão.")
     form_lancamento()
     st.stop()
 
@@ -452,17 +595,17 @@ hoje_qtd = len(df[df['Data'] == hoje_str]) if total else 0
 
 k1, k2, k3, k4 = st.columns(4)
 with k1:
-    st.markdown(f'<div class="kpi-card"><p class="kpi-title">Total de Registros</p><p class="kpi-value">{total}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="kpi-box"><p class="kpi-label">Total de Registros</p><p class="kpi-num">{total}</p></div>', unsafe_allow_html=True)
 with k2:
-    st.markdown(f'<div class="kpi-card accent"><p class="kpi-title">Tecnologia Wi-Fi 6</p><p class="kpi-value">{w6}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="kpi-box cyan"><p class="kpi-label">Equipamentos Wi-Fi 6</p><p class="kpi-num">{w6}</p></div>', unsafe_allow_html=True)
 with k3:
-    st.markdown(f'<div class="kpi-card warning"><p class="kpi-title">Tecnologia Wi-Fi 5</p><p class="kpi-value">{w5}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="kpi-box amber"><p class="kpi-label">Equipamentos Wi-Fi 5</p><p class="kpi-num">{w5}</p></div>', unsafe_allow_html=True)
 with k4:
-    st.markdown(f'<div class="kpi-card success"><p class="kpi-title">Lançados Hoje</p><p class="kpi-value">{hoje_qtd}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="kpi-box emerald"><p class="kpi-label">Movimentação Hoje</p><p class="kpi-num">{hoje_qtd}</p></div>', unsafe_allow_html=True)
 
 st.markdown("")
 
-aba1, aba2, aba3 = st.tabs(["📝 Novo Lançamento", "📊 Base & Indicadores", "👷 Cadastro de Técnicos"])
+aba1, aba2, aba3 = st.tabs(["Novo Lançamento", "Base & Indicadores", "Equipe Técnica"])
 
 with aba1:
     form_lancamento()
@@ -472,21 +615,21 @@ with aba2:
         g1, g2 = st.columns(2, gap="medium")
         with g1:
             with st.container(border=True):
-                st.markdown("##### 📦 Volume por Tipo de Serviço / Ocorrência")
+                st.markdown('<p class="section-title" style="font-size:15px;margin-bottom:10px;">Distribuição por Tipo de Serviço</p>', unsafe_allow_html=True)
                 cont_serv = df["Motivo da Glosa"].value_counts()
                 st.bar_chart(cont_serv, color="#0F2A44", height=220)
         with g2:
             with st.container(border=True):
-                st.markdown("##### 📡 Volume por Fabricante")
+                st.markdown('<p class="section-title" style="font-size:15px;margin-bottom:10px;">Volume por Fabricante</p>', unsafe_allow_html=True)
                 cont_fab = df["Tecnologia"].value_counts()
                 st.bar_chart(cont_fab, color="#0284C7", height=220)
 
     with st.container(border=True):
         c_head, c_ref = st.columns([4, 1], vertical_alignment="center")
         with c_head:
-            st.markdown("#### 🔍 Consulta e Filtros")
+            st.markdown('<h3 class="section-title">Consulta e Auditoria de Base</h3>', unsafe_allow_html=True)
         with c_ref:
-            if st.button("🔄 Atualizar Dados", use_container_width=True):
+            if st.button("Atualizar Base", use_container_width=True):
                 st.cache_data.clear()
                 st.rerun()
 
@@ -494,9 +637,9 @@ with aba2:
         with f1:
             f_marca = st.selectbox("Fabricante", ["Todas", "ZTE", "HUAWEI", "NOKIA"])
         with f2:
-            f_motivo = st.selectbox("Tipo de Serviço / Motivo", ["Todos"] + TIPOS_SERVICO)
+            f_motivo = st.selectbox("Tipo de Serviço / Ocorrência", ["Todos"] + TIPOS_SERVICO)
         with f3:
-            busca = st.text_input("Busca Rápida", placeholder="Serial, Contrato, ID ou Técnico...")
+            busca = st.text_input("Pesquisa Rápida", placeholder="Serial, Contrato, ID ou Técnico...")
 
         df_f = df.copy()
         if f_marca != "Todas":
@@ -512,27 +655,27 @@ with aba2:
                 df_f["Técnico"].str.upper().str.contains(b, na=False)
             ]
 
-        st.caption(f"Exibindo **{len(df_f)}** de **{len(df)}** registros totais.")
+        st.caption(f"Exibindo {len(df_f)} de {len(df)} registros.")
         st.dataframe(df_f, use_container_width=True, hide_index=True)
 
         if not df.empty:
             st.markdown("")
             csv_excel = df.to_csv(index=False, sep=";").encode('utf-8-sig')
             st.download_button(
-                "📥 Exportar Base Completa para Excel (.csv)",
+                "Exportar Relatório Completo (.csv)",
                 csv_excel,
-                f"UltraNet_Almox_ONU_{date.today().strftime('%Y%m%d')}.csv",
+                f"UltraNet_Gestao_ONU_{date.today().strftime('%Y%m%d')}.csv",
                 "text/csv",
                 use_container_width=True
             )
             
-            with st.expander("🗑️ Remover registro incorreto"):
-                serial_excluir = st.selectbox("Selecione o Serial para exclusão", [""] + df["Serial"].tolist())
+            with st.expander("Excluir registro incorreto"):
+                serial_excluir = st.selectbox("Selecione o Serial para remoção", [""] + df["Serial"].tolist())
                 if serial_excluir and st.button(f"Confirmar Exclusão ({serial_excluir})"):
                     with st.spinner("Removendo registro..."):
                         df2 = df[df["Serial"] != serial_excluir]
                         sobrescrever_aba("ONUs", df2)
-                    st.success(f"Serial {serial_excluir} removido da planilha.")
+                    st.success(f"Serial {serial_excluir} removido.")
                     st.rerun()
 
 with aba3:
@@ -540,16 +683,16 @@ with aba3:
     
     with col_t1:
         with st.container(border=True):
-            st.markdown("#### ➕ Importar / Cadastrar Equipe")
-            st.caption("Insira os nomes completos (um por linha). O sistema gera o ID sequencial único (`TEC-001`, `TEC-002`...) e bloqueia duplicidades.")
+            st.markdown('<h3 class="section-title">Cadastrar Técnicos</h3>', unsafe_allow_html=True)
+            st.caption("Insira os nomes completos (um por linha). O sistema gera o ID único automaticamente.")
             
             with st.form("form_cad_tec", clear_on_submit=True):
                 nomes_texto = st.text_area(
                     "Lista de Nomes Completos *",
-                    placeholder="CARLOS EDUARDO DA SILVA\nJOÃO PEDRO OLIVEIRA\nMARCOS ANTÔNIO SOUZA",
+                    placeholder="CARLOS EDUARDO DA SILVA\nJOÃO PEDRO OLIVEIRA",
                     height=180
                 )
-                btn_cad = st.form_submit_button("Gerar IDs e Salvar Equipe", use_container_width=True)
+                btn_cad = st.form_submit_button("Gerar IDs e Salvar", use_container_width=True)
                 
                 if btn_cad:
                     linhas = [n.strip().upper() for n in nomes_texto.splitlines() if n.strip()]
@@ -573,25 +716,25 @@ with aba3:
                                 novos_registros.append(f"{novo_id} - {nome}")
 
                         if novos_registros:
-                            with st.spinner("Salvando técnicos na planilha..."):
+                            with st.spinner("Salvando na base..."):
                                 sobrescrever_aba("Tecnicos", df_t_atual)
-                            st.success(f"{len(novos_registros)} técnico(s) cadastrado(s) com sucesso!")
+                            st.success(f"{len(novos_registros)} técnico(s) cadastrado(s).")
                         if duplicados:
-                            st.warning(f"Nomes já existentes (ignorados): {', '.join(duplicados)}")
+                            st.warning(f"Nomes já existentes: {', '.join(duplicados)}")
                         if novos_registros:
                             st.rerun()
 
     with col_t2:
         with st.container(border=True):
-            st.markdown("#### 📋 Técnicos Registrados")
+            st.markdown('<h3 class="section-title">Equipe Registrada</h3>', unsafe_allow_html=True)
             
             if df_tec.empty:
-                st.info("Nenhum técnico cadastrado. Utilize o formulário ao lado para subir a lista da equipe.")
+                st.info("Nenhum técnico cadastrado.")
             else:
                 st.dataframe(df_tec, use_container_width=True, hide_index=True)
                 
                 st.markdown("---")
-                st.markdown("**Controle de Acesso (Ativar / Inativar Técnico)**")
+                st.markdown("**Controle de Status (Ativar / Inativar)**")
                 op_status = [""] + [f"{r['ID']} — {r['Nome Completo']} ({r['Status']})" for _, r in df_tec.iterrows()]
                 sel_status = st.selectbox("Selecione o técnico", op_status, label_visibility="collapsed")
                 
